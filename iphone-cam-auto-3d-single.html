@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>إعدادات كاميرا الآيفون • تلقائي + 3D (ملف واحد)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='100%25' height='100%25' rx='10' ry='10' fill='%2311141a'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23ffd24d' stroke-width='4'/%3E%3Crect x='28' y='24' width='8' height='16' fill='%234da3ff'/%3E%3C/svg%3E" />
+  <!-- Three.js (CDN) -->
+  <script src="https://unpkg.com/three@0.157.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.157.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    *{box-sizing:border-box}
+    :root{
+      --bg:#0b0c10; --panel:#0f1117; --card:#0e1015; --border:rgba(255,255,255,.07);
+      --text:#e9eef7; --muted:#9aa4b2; --accent:#4da3ff; --pill:#ffd24d;
+    }
+    html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto}
+    .topbar{position:sticky;top:0;z-index:40;background:linear-gradient(180deg,rgba(10,12,16,.9),rgba(10,12,16,.6));backdrop-filter:blur(8px);
+      border-bottom:1px solid var(--border);padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .brand{font-weight:800}
+    .hint{font-size:13px;color:var(--muted)}
+    .shell{display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px}
+    @media(max-width:980px){.shell{grid-template-columns:1fr}}
+    .sidebar{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;height:calc(100dvh - 140px);overflow:auto}
+    .sidebar.left{order:-1}
+    .search{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:#0a0c11;color:#fff;outline:none}
+    .device-list{margin-top:10px;display:grid;gap:8px}
+    .device-btn{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:12px;
+      background:#0b0c11;border:1px solid var(--border);color:#e7e9ee;cursor:pointer}
+    .device-btn .small{font-size:12px;color:var(--muted)}
+    .device-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(77,163,255,.25) inset}
+    .stage{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+    @media(max-width:1200px){.stage{grid-template-columns:1fr}}
+    .viewer-card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto}
+    .viewer-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+    .device-name{font-weight:900}
+    .device-year{font-size:12px;color:var(--muted)}
+    .badge{background:#0b0c11;border:1px solid var(--border);padding:4px 8px;border-radius:999px;font-size:12px}
+    .viewer-3d{position:relative;height:520px}
+    .viewer-foot{border-top:1px solid var(--border);padding:10px 12px}
+    .color-palette{display:flex;gap:8px;flex-wrap:wrap}
+    .swatch{width:26px;height:26px;border-radius:50%;border:1px solid var(--border);cursor:pointer;outline:2px solid transparent}
+    .swatch.active{outline-color:var(--pill)}
+    .panel{display:grid;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;height:fit-content}
+    .modes{display:flex;gap:8px;overflow:auto}
+    .tab{padding:8px 12px;border-radius:999px;background:#0b0c11;border:1px solid var(--border);cursor:pointer;font-weight:700}
+    .tab.active{background:var(--pill);color:#16181d;border-color:var(--pill)}
+    .preset{display:grid;gap:6px;background:#0b0c11;border:1px solid var(--border);border-radius:12px;padding:10px}
+    .kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border)}
+    .kv:last-child{border-bottom:none}
+    .footnote{padding:10px 16px;color:var(--muted);text-align:center;border-top:1px solid var(--border)}
+    /* Modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:100}
+    .modal{width:min(520px,92vw);background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;display:grid;gap:8px}
+    .modal .title{font-weight:900}
+    .row-btns{display:flex;gap:8px;justify-content:flex-start}
+    .btn{padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:#0b0c11;color:#fff;cursor:pointer}
+    .btn.primary{background:var(--accent);color:#0c1016;border:none;font-weight:800}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">📷 إعدادات كاميرا الآيفون (ملف واحد)</div>
+    <div class="hint">الموقع يكتشف جهازك (بموافقتك) ويعرض الإعدادات + هاتف 3D</div>
+  </header>
+
+  <!-- Permission Modal -->
+  <div id="permBackdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="title">السماح بكشف نوع جهازك؟</div>
+      <div class="muted">سنستخدم معلومات المتصفح (User‑Agent) لمحاولة تحديد طراز الآيفون لديك لعرض الإعدادات المناسبة — لا نخزن أي بيانات.</div>
+      <div class="row-btns">
+        <button id="btnAllow" class="btn primary">سماح</button>
+        <button id="btnDeny" class="btn">لاحقًا</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="shell">
+    <aside class="sidebar left">
+      <input id="search" class="search" placeholder="ابحث عن طراز... (مثال: 13 Pro Max)" />
+      <nav id="deviceList" class="device-list" aria-label="قائمة الطرازات"></nav>
+    </aside>
+
+    <section class="stage">
+      <div class="viewer-card">
+        <div class="viewer-head">
+          <div class="device-meta">
+            <div id="deviceName" class="device-name">—</div>
+            <div id="deviceYear" class="device-year"></div>
+          </div>
+          <div class="badges">
+            <span id="lensBadge" class="badge">—</span>
+            <span id="chipBadge" class="badge">—</span>
+          </div>
+        </div>
+        <div class="viewer-3d" id="viewer3d" aria-label="هاتف ثلاثي الأبعاد"></div>
+        <div class="viewer-foot">
+          <div class="color-palette" id="colorPalette"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="modes" id="modeTabs"></div>
+        <div class="preset" id="presetView"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footnote">
+    ⚠️ هذا الموقع يعرض إعدادات مقترحة فقط — لا يمكنه تغيير إعدادات هاتفك فعليًا.
+  </footer>
+
+  <script>
+  // ===== Data: iPhone list + suggested camera settings =====
+  const DEVICES = [
+    { id:'iphone-7', name:'iPhone 7', year:2016, lenses:1, layout:'single', colors:['#101215','#c9cfd6','#b39d8e'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',lens:'wide'}, night:{note:'لا يوجد وضع ليلي مدمج'}, portrait:{note:'لا يوجد'}, video:{resolution:'1080p',fps:'60',hdrVideo:false,stabilization:true} } },
+    { id:'iphone-7-plus', name:'iPhone 7 Plus', year:2016, lenses:2, layout:'dual-vert', colors:['#101215','#c9cfd6','#b39d8e'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',lens:'wide'}, night:{note:'لا يوجد وضع ليلي مدمج'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'1080p',fps:'60',hdrVideo:false,stabilization:true} } },
+    { id:'iphone-8', name:'iPhone 8', year:2017, lenses:1, layout:'single', colors:['#101215','#c9cfd6','#b39d8e'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{note:'لا يوجد وضع ليلي مدمج'}, portrait:{note:'لا يوجد'}, video:{resolution:'4K',fps:'30',hdrVideo:false,stabilization:true} } },
+    { id:'iphone-8-plus', name:'iPhone 8 Plus', year:2017, lenses:2, layout:'dual-vert', colors:['#101215','#c9cfd6','#b39d8e'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{note:'لا يوجد وضع ليلي مدمج'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'30',hdrVideo:false,stabilization:true} } },
+    { id:'iphone-x', name:'iPhone X', year:2017, lenses:2, layout:'dual-vert', colors:['#1a1c21','#e0e3e7'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{note:'لا يوجد وضع ليلي مدمج'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:false,stabilization:true} } },
+    { id:'iphone-xr', name:'iPhone XR', year:2018, lenses:1, layout:'single', colors:['#20232a','#e9e9e9','#ffd24d','#6bb8ff','#ff6b6b'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{note:'لا يوجد وضع ليلي مدمج'}, portrait:{note:'بورتريه برمجي فقط'}, video:{resolution:'4K',fps:'60',hdrVideo:false,stabilization:true} } },
+    { id:'iphone-xs', name:'iPhone XS', year:2018, lenses:2, layout:'dual-vert', colors:['#1a1c21','#e0e3e7','#b39d8e'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{note:'لا يوجد وضع ليلي مدمج'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:false,stabilization:true} } },
+    { id:'iphone-11', name:'iPhone 11', year:2019, lenses:2, layout:'dual-diag', colors:['#0f1116','#eef2f7','#9ff0d0','#ffe49a','#bba0ff','#ffb3b3'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',lens:'wide'}, night:{nightSeconds:'2-3',exposure:'0',iso:'منخفض'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true} } },
+    { id:'iphone-11-pro', name:'iPhone 11 Pro', year:2019, lenses:3, layout:'triple', colors:['#1c1f24','#9aa391','#e0e3e7'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',proRaw:false}, night:{nightSeconds:'2-3',exposure:'0',iso:'منخفض'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true} } },
+    { id:'iphone-11-pro-max', name:'iPhone 11 Pro Max', year:2019, lenses:3, layout:'triple', colors:['#1c1f24','#9aa391','#e0e3e7'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-3',exposure:'0',iso:'منخفض'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true} } },
+    { id:'iphone-12-mini', name:'iPhone 12 mini', year:2020, lenses:2, layout:'dual-diag', colors:['#08090c','#f0f3f8','#0c3c8d','#1a8a3a','#9c113a'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-3',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true} } },
+    { id:'iphone-12', name:'iPhone 12', year:2020, lenses:2, layout:'dual-diag', colors:['#08090c','#f0f3f8','#0c3c8d','#1a8a3a','#9c113a'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-3',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true} } },
+    { id:'iphone-12-pro', name:'iPhone 12 Pro', year:2020, lenses:3, layout:'triple', colors:['#111317','#a9b3c6','#2b5d74','#d1c7be'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',proRaw:false}, night:{nightSeconds:'2-3',exposure:'0',iso:'منخفض'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true} } },
+    { id:'iphone-12-pro-max', name:'iPhone 12 Pro Max', year:2020, lenses:3, layout:'triple', colors:['#111317','#a9b3c6','#2b5d74','#d1c7be'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-3',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true} } },
+    { id:'iphone-13-mini', name:'iPhone 13 mini', year:2021, lenses:2, layout:'dual-diag', colors:['#0f1116','#f5f7fb','#e0b3c8','#6aa5ff','#5ad0a6'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-4',exposure:'-0.3',iso:'منخفض'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true}, cinematic:{resolution:'1080p',fps:'30',fstop:'f/2.0'} } },
+    { id:'iphone-13', name:'iPhone 13', year:2021, lenses:2, layout:'dual-diag', colors:['#0f1116','#f5f7fb','#e0b3c8','#6aa5ff','#5ad0a6'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-4',exposure:'-0.3'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true}, cinematic:{resolution:'1080p',fps:'30',fstop:'f/2.0'} } },
+    { id:'iphone-13-pro', name:'iPhone 13 Pro', year:2021, lenses:3, layout:'triple', colors:['#0f1116','#e6ebf3','#a2b3c8','#d8d3c9'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3 ~ -0.7',proRaw:true}, night:{nightSeconds:'2-4',exposure:'-0.3',iso:'منخفض'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, macro:{autoMacro:true}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true,proRes:false}, cinematic:{resolution:'1080p',fps:'30',fstop:'f/2.0'} } },
+    { id:'iphone-13-pro-max', name:'iPhone 13 Pro Max', year:2021, lenses:3, layout:'triple', colors:['#0f1116','#e6ebf3','#a2b3c8','#d8d3c9'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3 ~ -0.7',proRaw:true}, night:{nightSeconds:'2-4',exposure:'-0.3'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, macro:{autoMacro:true}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true,proRes:false}, cinematic:{resolution:'1080p',fps:'30',fstop:'f/2.0'} } },
+    { id:'iphone-14', name:'iPhone 14', year:2022, lenses:2, layout:'dual-diag', colors:['#0f1116','#f5f7fb','#b8e0ff','#ffdede','#f5e28e'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'ف/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+    { id:'iphone-14-plus', name:'iPhone 14 Plus', year:2022, lenses:2, layout:'dual-diag', colors:['#0f1116','#f5f7fb','#b8e0ff','#ffdede','#f5e28e'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+    { id:'iphone-14-pro', name:'iPhone 14 Pro', year:2022, lenses:3, layout:'triple', colors:['#0f1116','#d8d3c9','#e6ebf3','#6b6b6b'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',proRaw:true}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true,proRes:true}, action:{resolution:'2.8K',fps:'60',stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+    { id:'iphone-14-pro-max', name:'iPhone 14 Pro Max', year:2022, lenses:3, layout:'triple', colors:['#0f1116','#d8d3c9','#e6ebf3','#6b6b6b'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',proRaw:true}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true,proRes:true}, action:{resolution:'2.8K',fps:'60',stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+    { id:'iphone-15', name:'iPhone 15', year:2023, lenses:2, layout:'dual-diag', colors:['#0f1116','#e6ebf3','#a7d3ff','#ffd8e2','#f7f1b5'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',proRaw:false}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+    { id:'iphone-15-plus', name:'iPhone 15 Plus', year:2023, lenses:2, layout:'dual-diag', colors:['#0f1116','#e6ebf3','#a7d3ff','#ffd8e2','#f7f1b5'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3'}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'wide'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+    { id:'iphone-15-pro', name:'iPhone 15 Pro', year:2023, lenses:3, layout:'triple', colors:['#14171d','#a1a4aa','#7c868f','#aea79c'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',proRaw:true}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true,proRes:true,log:true}, action:{resolution:'2.8K',fps:'60',stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+    { id:'iphone-15-pro-max', name:'iPhone 15 Pro Max', year:2023, lenses:3, layout:'triple', colors:['#14171d','#a1a4aa','#7c868f','#aea79c'], modes:{ photo:{hdr:true,live:false,exposure:'-0.3',proRaw:true}, night:{nightSeconds:'2-4',exposure:'0'}, portrait:{fstop:'f/2.8 - f/4',lens:'tele'}, video:{resolution:'4K',fps:'60',hdrVideo:true,stabilization:true,proRes:true,log:true}, action:{resolution:'2.8K',fps:'60',stabilization:true}, cinematic:{resolution:'4K',fps:'24/30',fstop:'f/2.0'} } },
+  ];
+
+  // ===== UI Refs =====
+  const qs = (s, r=document) => r.querySelector(s);
+  const qsa = (s, r=document) => [...r.querySelectorAll(s)];
+  const deviceList = qs('#deviceList');
+  const searchInput = qs('#search');
+  const deviceName = qs('#deviceName');
+  const deviceYear = qs('#deviceYear');
+  const lensBadge = qs('#lensBadge');
+  const chipBadge = qs('#chipBadge');
+  const colorPalette = qs('#colorPalette');
+  const modeTabs = qs('#modeTabs');
+  const presetView = qs('#presetView');
+  const viewer3d = qs('#viewer3d');
+  const permBackdrop = qs('#permBackdrop');
+  const btnAllow = qs('#btnAllow');
+  const btnDeny = qs('#btnDeny');
+
+  let state = { deviceId: DEVICES[DEVICES.length-1].id, modeKey: 'photo', color: null };
+
+  // ===== Permission flow =====
+  function showPermission(){ permBackdrop.style.display='grid'; }
+  function hidePermission(){ permBackdrop.style.display='none'; }
+
+  btnAllow?.addEventListener('click', () => { hidePermission(); autoDetectDevice(); });
+  btnDeny?.addEventListener('click', () => { hidePermission(); renderAll(); });
+
+  // ===== Approximate device detection =====
+  function guessByScreen(){
+    const w = Math.min(screen.width, screen.height);
+    const h = Math.max(screen.width, screen.height);
+    const ratio = window.devicePixelRatio || 2;
+    const px = `${w}x${h}@${ratio}`;
+    // crude mapping
+    if (w===390 && h===844) return 'iphone-12'; // also 13/14 (fallback)
+    if (w===428 && h===926) return 'iphone-12-pro-max';
+    if (w===375 && h===812) return 'iphone-x'; // X/XS/11 Pro
+    if (w===414 && h===896) return 'iphone-11';
+    return null;
+  }
+
+  function parseUA(){
+    const ua = navigator.userAgent || '';
+    if (!/iPhone/i.test(ua)) return null;
+    // try to match newer gens by 'iPhone; CPU iPhone OS xx'
+    // We can't reliably get exact model; we'll prefer latest baseline per size.
+    const byScreen = guessByScreen();
+    if (byScreen) return byScreen;
+
+    // fallback: check presence of keywords (very rough)
+    if (/15_/.test(ua)) return 'iphone-15';
+    if (/14_/.test(ua)) return 'iphone-14';
+    if (/13_/.test(ua)) return 'iphone-13';
+    if (/12_/.test(ua)) return 'iphone-12';
+    if (/11_/.test(ua)) return 'iphone-11';
+    return 'iphone-13';
+  }
+
+  function autoDetectDevice(){
+    const id = parseUA();
+    if (id){
+      const found = DEVICES.find(d => d.id === id);
+      if (found){
+        state.deviceId = found.id;
+        state.color = found.colors?.[0] || '#0f1116';
+      }
+    }
+    renderAll();
+  }
+
+  // ===== Sidebar list =====
+  function lensLabel(n){ if(n===1) return 'عدسة واحدة'; if(n===2) return 'عدستان'; return '٣ عدسات'; }
+
+  function renderDeviceList(filter=''){
+    deviceList.innerHTML = '';
+    DEVICES.filter(d => d.name.toLowerCase().includes(filter.toLowerCase()))
+      .forEach(d => {
+        const btn = document.createElement('button');
+        btn.className = 'device-btn' + (state.deviceId===d.id? ' active':'');
+        btn.innerHTML = `<div>${d.name}</div><div class="small">${d.year} • ${lensLabel(d.lenses)}</div>`;
+        btn.onclick = () => { state.deviceId = d.id; state.modeKey = 'photo'; state.color = d.colors?.[0] || '#0f1116'; renderAll(); };
+        deviceList.appendChild(btn);
+      });
+  }
+  searchInput.addEventListener('input', e => renderDeviceList(e.target.value));
+
+  // ===== Modes & Preset =====
+  function labelFor(k){
+    const map = { hdr:'HDR', live:'Live Photo', exposure:'التعريض', lens:'العدسة', proRaw:'Apple ProRAW', proRes:'Apple ProRes', log:'Log',
+      nightSeconds:'وضع الليل (ث)', iso:'ISO', fstop:'فتحة العدسة', resolution:'الدقة', fps:'الإطارات/ث', stabilization:'تثبيت' };
+    return map[k] || k;
+  }
+  function renderModes(device){
+    modeTabs.innerHTML='';
+    const keys = Object.keys(device.modes);
+    keys.forEach(k => {
+      const tab = document.createElement('button');
+      tab.className = 'tab' + (state.modeKey===k? ' active':'');
+      tab.textContent = ({photo:'صورة', night:'ليلي', portrait:'بورتريه', macro:'ماكرو', video:'فيديو', cinematic:'Cinematic', action:'Action', slo:'Slo‑Mo'}[k] || k);
+      tab.onclick = () => { state.modeKey = k; renderPreset(device); };
+      modeTabs.appendChild(tab);
+    });
+  }
+  function renderPreset(device){
+    presetView.innerHTML='';
+    const mode = device.modes[state.modeKey];
+    if(!mode){ presetView.textContent='لا يوجد إعدادات لهذا الوضع.'; return; }
+    if(mode.note){
+      const row = document.createElement('div');
+      row.className = 'kv'; row.innerHTML = `<span>ملاحظة</span><span>${mode.note}</span>`;
+      presetView.appendChild(row);
+      return;
+    }
+    Object.entries(mode).forEach(([k,v]) => {
+      const row = document.createElement('div');
+      row.className = 'kv';
+      row.innerHTML = `<span>${labelFor(k)}</span><span>${typeof v==='boolean'?(v?'تشغيل':'إيقاف'):v}</span>`;
+      presetView.appendChild(row);
+    });
+  }
+
+  // ===== 3D Phone Builder =====
+  let three = { scene:null, renderer:null, camera:null, controls:null, phone:null };
+  function clear3D(){
+    if(three.renderer){ three.renderer.dispose(); qs('#viewer3d').innerHTML=''; }
+    three = { scene:null, renderer:null, camera:null, controls:null, phone:null };
+  }
+  function makeRoundedRectShape(w,h,r){
+    const s = new THREE.Shape();
+    const x = -w/2, y = -h/2;
+    s.moveTo(x+r, y);
+    s.lineTo(x+w-r, y); s.quadraticCurveTo(x+w, y, x+w, y+r);
+    s.lineTo(x+w, y+h-r); s.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+    s.lineTo(x+r, y+h); s.quadraticCurveTo(x, y+h, x, y+h-r);
+    s.lineTo(x, y+r); s.quadraticCurveTo(x, y, x+r, y);
+    return s;
+  }
+  function buildPhone3D(device, color){
+    const scene = new THREE.Scene(); scene.background = null;
+    const camera = new THREE.PerspectiveCamera(40, viewer3d.clientWidth / viewer3d.clientHeight, 0.1, 1000);
+    camera.position.set(0, 2.2, 7);
+    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+    renderer.setSize(viewer3d.clientWidth, viewer3d.clientHeight);
+    viewer3d.appendChild(renderer.domElement);
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.target.set(0, 0, 0);
+
+    const amb = new THREE.AmbientLight(0xffffff, 0.6); scene.add(amb);
+    const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(3, 5, 4); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(-4, 3, -5); scene.add(rim);
+
+    const phone = new THREE.Group();
+    const bodyW=3.2, bodyH=6.4, thickness=0.24, radius=0.35;
+    const bodyShape = makeRoundedRectShape(bodyW, bodyH, radius);
+    const extrude = new THREE.ExtrudeGeometry(bodyShape, { depth: thickness, bevelEnabled: false });
+    const shellMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#0f1116'), metalness: 0.6, roughness: 0.4 });
+    const body = new THREE.Mesh(extrude, shellMat);
+    body.position.z = -thickness/2;
+    phone.add(body);
+
+    const glassGeo = new THREE.PlaneGeometry(bodyW*0.94, bodyH*0.94);
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x111317, metalness: 0.1, roughness: 0.15, transmission: 0.0, clearcoat: 1, clearcoatRoughness: 0.2 });
+    const glass = new THREE.Mesh(glassGeo, glassMat);
+    glass.position.set(0, 0, thickness/2 + 0.02);
+    phone.add(glass);
+
+    const islandGroup = new THREE.Group();
+    const islandW = device.lenses===3? 1.7 : (device.lenses===2? 1.4 : 1.0);
+    const islandH = device.lenses===3? 1.7 : (device.lenses===2? 1.8 : 1.0);
+    const islandR = 0.18;
+    const islandShape = makeRoundedRectShape(islandW, islandH, islandR);
+    const islandGeo = new THREE.ExtrudeGeometry(islandShape, { depth: 0.16, bevelEnabled:false });
+    const islandMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#1a1d23'), metalness:0.4, roughness:0.45 });
+    const island = new THREE.Mesh(islandGeo, islandMat);
+    island.position.set(bodyW/2 - islandW/2 - 0.3, bodyH/2 - islandH/2 - 0.5, -thickness);
+    islandGroup.add(island);
+
+    const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x222833, metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.15 });
+    function addLens(x,y){
+      const lens = new THREE.Mesh(new THREE.SphereGeometry(0.28, 32, 32), lensMat);
+      lens.position.set(x,y,-thickness-0.02);
+      islandGroup.add(lens);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.03, 16, 50), new THREE.MeshStandardMaterial({color:0x3a4150, metalness:0.8, roughness:0.35}));
+      ring.position.set(x,y,-thickness-0.02);
+      ring.rotation.x = Math.PI/2;
+      islandGroup.add(ring);
+    }
+    if(device.lenses===1){
+      addLens(island.position.x, island.position.y);
+    } else if(device.lenses===2){
+      if(device.layout==='dual-vert'){
+        addLens(island.position.x, island.position.y+0.32);
+        addLens(island.position.x, island.position.y-0.32);
+      } else {
+        addLens(island.position.x-0.32, island.position.y+0.32);
+        addLens(island.position.x+0.32, island.position.y-0.32);
+      }
+    } else {
+      addLens(island.position.x-0.35, island.position.y+0.35);
+      addLens(island.position.x+0.35, island.position.y+0.35);
+      addLens(island.position.x-0.0, island.position.y-0.35);
+    }
+    phone.add(islandGroup);
+    phone.rotation.x = -0.15; phone.rotation.y = 0.45;
+    scene.add(phone);
+
+    const plane = new THREE.Mesh(new THREE.CircleGeometry(5, 64),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent:true, opacity: 0.22 }));
+    plane.rotation.x = -Math.PI/2; plane.position.y = -3.4; plane.position.z = -0.5;
+    scene.add(plane);
+
+    function onResize(){
+      const w = viewer3d.clientWidth, h = viewer3d.clientHeight;
+      camera.aspect = w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h);
+    }
+    window.addEventListener('resize', onResize);
+
+    function animate(){ controls.update(); renderer.render(scene, camera); requestAnimationFrame(animate); }
+    animate();
+
+    three = { scene, renderer, camera, controls, phone };
+  }
+  function render3D(device){
+    if(!viewer3d) return;
+    if(viewer3d.clientWidth === 0 || viewer3d.clientHeight === 0){
+      // try again after layout paints
+      requestAnimationFrame(()=>render3D(device)); return;
+    }
+    if(three.renderer){ clear3D(); }
+    const color = state.color || device.colors?.[0] || '#0f1116';
+    buildPhone3D(device, color);
+  }
+
+  // ===== Colors =====
+  function renderColors(device){
+    colorPalette.innerHTML='';
+    const colors = device.colors?.length? device.colors : ['#0f1116','#e6ebf3','#b39d8e'];
+    colors.forEach(c => {
+      const sw = document.createElement('button');
+      sw.className = 'swatch' + ((state.color===c)? ' active':'');
+      sw.style.background = c;
+      sw.title = c;
+      sw.onclick = () => { state.color = c; render3D(device); qsa('.swatch').forEach(x=>x.classList.remove('active')); sw.classList.add('active'); };
+      colorPalette.appendChild(sw);
+    });
+  }
+
+  // ===== Main render =====
+  function renderAll(){
+    renderDeviceList(searchInput.value || '');
+    const device = DEVICES.find(d => d.id === state.deviceId) || DEVICES[0];
+    deviceName.textContent = device.name;
+    deviceYear.textContent = device.year;
+    lensBadge.textContent = (device.lenses===1? 'عدسة واحدة' : device.lenses===2? 'عدستان' : '٣ عدسات');
+    chipBadge.textContent = device.layout==='triple' ? 'Pro‑Class' : (device.lenses===2? 'Dual' : 'Single');
+
+    renderColors(device);
+    renderModes(device);
+    renderPreset(device);
+    render3D(device);
+  }
+
+  // ===== Init =====
+  window.addEventListener('load', () => {
+    // Show permission modal once per session
+    if (!sessionStorage.getItem('askedPermission')) {
+      sessionStorage.setItem('askedPermission', '1');
+      showPermission();
+    } else {
+      renderAll();
+    }
+  });
+  </script>
+</body>
+</html>
